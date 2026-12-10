@@ -1,0 +1,51 @@
+schema_version: "1"
+extends: "base.textproto"
+scenario {
+  id: "urban_cut_in"
+  name: "Urban cut-in"
+  description: "A vehicle cuts into the ego lane from the left during light rain."
+  duration_s: 18
+  environment {
+    weather: WEATHER_RAIN
+    visibility_m: 250
+    precipitation_mm_per_h: 8
+    temperature_c: 12
+    friction_coefficient: 0.6
+  }
+  actors {
+    id: "ego"
+    initial_speed_mps: 10
+  }
+  actors {
+    id: "cut_in"
+    name: "Cut-in SUV"
+    type: ACTOR_TYPE_VEHICLE
+    model: "suv"
+    pose {
+      position_m { x: 12 y: 1.75 z: 0 }
+      heading_deg: 0
+    }
+    initial_speed_mps: 12
+    route_id: "cut_in_path"
+  }
+  routes {
+    id: "cut_in_path"
+    name: "Left lane cut-in"
+    loop: false
+    waypoints {
+      position_m { x: 12 y: 1.75 z: 0 }
+      speed_mps: 12
+      heading_deg: 0
+    }
+    waypoints {
+      position_m { x: 28 y: 0.2 z: 0 }
+      speed_mps: 11
+      heading_deg: -8
+    }
+    waypoints {
+      position_m { x: 55 y: -1.75 z: 0 }
+      speed_mps: 10
+      heading_deg: 0
+    }
+  }
+}

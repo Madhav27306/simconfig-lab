@@ -1,0 +1,94 @@
+schema_version: "1"
+scenario {
+  id: "base_urban"
+  name: "Urban defaults"
+  description: "Shared map, ego vehicle, and sensor rig for urban scenarios."
+  duration_s: 30
+  timestep_s: 0.05
+  random_seed: 1
+  environment {
+    map_name: "synthetic_grid"
+    time_of_day_hours: 14.5
+    weather: WEATHER_CLEAR
+    visibility_m: 1000
+    precipitation_mm_per_h: 0
+    temperature_c: 18
+    wind_speed_mps: 2
+    wind_direction_deg: 90
+    gravity_mps2 { x: 0 y: 0 z: -9.81 }
+    friction_coefficient: 0.8
+  }
+  actors {
+    id: "ego"
+    name: "Ego sedan"
+    type: ACTOR_TYPE_VEHICLE
+    model: "sedan_default"
+    pose {
+      position_m { x: 0 y: -1.75 z: 0 }
+      heading_deg: 0
+    }
+    initial_speed_mps: 8
+    route_id: "ego_lane"
+  }
+  routes {
+    id: "ego_lane"
+    name: "Ego through lane"
+    loop: false
+    waypoints {
+      position_m { x: 0 y: -1.75 z: 0 }
+      speed_mps: 8
+      heading_deg: 0
+    }
+    waypoints {
+      position_m { x: 40 y: -1.75 z: 0 }
+      speed_mps: 8
+      heading_deg: 0
+    }
+    waypoints {
+      position_m { x: 80 y: -1.75 z: 0 }
+      speed_mps: 8
+      heading_deg: 0
+    }
+  }
+  sensor_sets {
+    id: "ego_rig"
+    name: "Ego sensor rig"
+    attached_actor_id: "ego"
+    sensors {
+      id: "front_camera"
+      name: "Front camera"
+      type: SENSOR_TYPE_CAMERA
+      mount_frame: "base_link"
+      mount_offset_m { x: 1.6 y: 0 z: 1.4 }
+      update_rate_hz: 20
+      horizontal_fov_deg: 90
+      range_m: 80
+      resolution_x: 1920
+      resolution_y: 1080
+    }
+    sensors {
+      id: "roof_lidar"
+      name: "Roof lidar"
+      type: SENSOR_TYPE_LIDAR
+      mount_frame: "base_link"
+      mount_offset_m { x: 0.8 y: 0 z: 1.8 }
+      update_rate_hz: 10
+      range_m: 120
+      channels: 32
+    }
+    sensors {
+      id: "imu"
+      name: "IMU"
+      type: SENSOR_TYPE_IMU
+      mount_frame: "base_link"
+      update_rate_hz: 100
+    }
+    sensors {
+      id: "gnss"
+      name: "GNSS"
+      type: SENSOR_TYPE_GNSS
+      mount_frame: "base_link"
+      update_rate_hz: 10
+    }
+  }
+}

@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+package simconfig.v1;
+
+// On-disk simulation scenario.
+//
+// A file may set `extends` to a relative textproto or JSON document. The
+// loader merges that base underneath this file. Scalar fields that are
+// present in the overlay replace the base value. Actors, routes, and sensor
+// sets are matched by id. Waypoints listed on an overlay route replace that
+// route's waypoints.
+
+message Vec3 {
+  optional double x = 1;
+  optional double y = 2;
+  optional double z = 3;
+}
+
+message Pose {
+  Vec3 position_m = 1;
+  optional double heading_deg = 2;
+}
+
+enum ActorType {
+  ACTOR_TYPE_UNSPECIFIED = 0;
+  ACTOR_TYPE_VEHICLE = 1;
+  ACTOR_TYPE_PEDESTRIAN = 2;
+  ACTOR_TYPE_CYCLIST = 3;
+  ACTOR_TYPE_STATIC_OBSTACLE = 4;
+}
+
+message Actor {
+  string id = 1;
+  optional string name = 2;
+  optional ActorType type = 3;
+  optional string model = 4;
+  Pose pose = 5;
+  optional double initial_speed_mps = 6;
+  optional string route_id = 7;
+}
+
+message Waypoint {
+  Vec3 position_m = 1;
+  optional double speed_mps = 2;
+  optional double heading_deg = 3;
+}
+
+message Route {
+  string id = 1;
+  optional string name = 2;
+  repeated Waypoint waypoints = 3;
+  optional bool loop = 4;
+}
+
+enum SensorType {
+  SENSOR_TYPE_UNSPECIFIED = 0;
+  SENSOR_TYPE_CAMERA = 1;
+  SENSOR_TYPE_LIDAR = 2;
+  SENSOR_TYPE_RADAR = 3;
+  SENSOR_TYPE_IMU = 4;
+  SENSOR_TYPE_GNSS = 5;
+}
+
+message Sensor {
+  string id = 1;
+  optional string name = 2;
+  optional SensorType type = 3;
+  optional string mount_frame = 4;
+  Vec3 mount_offset_m = 5;
+  optional double update_rate_hz = 6;
+  optional double horizontal_fov_deg = 7;
+  optional double range_m = 8;
+  optional int32 resolution_x = 9;
+  optional int32 resolution_y = 10;
+  optional int32 channels = 11;
+}
+
+message SensorSet {
+  string id = 1;
+  optional string name = 2;
+  optional string attached_actor_id = 3;
+  repeated Sensor sensors = 4;
+}
+
+enum Weather {
+  WEATHER_UNSPECIFIED = 0;
+  WEATHER_CLEAR = 1;
+  WEATHER_CLOUDY = 2;
+  WEATHER_RAIN = 3;
+  WEATHER_FOG = 4;
+  WEATHER_SNOW = 5;
+}
+
+message Environment {
+  optional string map_name = 1;
+  optional double time_of_day_hours = 2;
+  optional Weather weather = 3;
+  optional double visibility_m = 4;
+  optional double precipitation_mm_per_h = 5;
+  optional double temperature_c = 6;
+  optional double wind_speed_mps = 7;
+  optional double wind_direction_deg = 8;
+  Vec3 gravity_mps2 = 9;
+  optional double friction_coefficient = 10;
+}
+
+message Scenario {
+  optional string id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  optional double duration_s = 4;
+  optional double timestep_s = 5;
+  optional uint32 random_seed = 6;
+  Environment environment = 7;
+  repeated Actor actors = 8;
+  repeated Route routes = 9;
+  repeated SensorSet sensor_sets = 10;
+}
+
+// Top-level file contents.
+message ScenarioDocument {
+  optional string schema_version = 1;
+  // Relative path of a base document. Resolved against this file's directory.
+  // Cleared on the resolved document the loader returns.
+  optional string extends = 2;
+  Scenario scenario = 3;
+}
