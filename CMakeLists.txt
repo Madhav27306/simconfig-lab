@@ -72,6 +72,7 @@ set(SIMCONFIG_WARN_SOURCES
   tests/layers_test.cpp
   tests/loader_test.cpp
   tests/summary_test.cpp
+  tests/validate_test.cpp
 )
 set_source_files_properties(${SIMCONFIG_WARN_SOURCES} PROPERTIES
   COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic"

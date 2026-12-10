@@ -42,17 +42,18 @@ void MergeOverlay(LayeredResult* result, const v1::ScenarioDocument& overlay) {
 }
 
 void ApplyOverlay(LayeredResult* result, internal::ProvenanceMap* provenance,
-                  v1::ScenarioDocument overlay, ConfigLayer layer,
-                  const std::filesystem::path& source) {
+                  internal::TypeTracker* types, v1::ScenarioDocument overlay,
+                  ConfigLayer layer, const std::filesystem::path& source) {
   overlay.clear_extends();
   overlay.clear_local();
+  internal::NoteTypeOverrides(types, overlay, source.generic_string());
   internal::ApplyProvenance(provenance, overlay, layer, source);
   MergeOverlay(result, overlay);
   result->applied.push_back(AppliedLayer{layer, source});
 }
 
 bool ApplyChain(LayeredResult* result, internal::ProvenanceMap* provenance,
-                const std::filesystem::path& path,
+                internal::TypeTracker* types, const std::filesystem::path& path,
                 std::vector<std::string>* stack, bool is_scenario,
                 const std::filesystem::path& local_flag) {
   std::error_code fs_error;
@@ -107,14 +108,15 @@ bool ApplyChain(LayeredResult* result, internal::ProvenanceMap* provenance,
                                       : std::string();
   if (file.document.has_extends()) {
     const std::filesystem::path base_path = path.parent_path() / extends_path;
-    if (!ApplyChain(result, provenance, base_path, stack, false, {})) {
+    if (!ApplyChain(result, provenance, types, base_path, stack, false, {})) {
       return false;
     }
   }
 
   const ConfigLayer layer =
       is_scenario ? ConfigLayer::kScenario : ConfigLayer::kBase;
-  ApplyOverlay(result, provenance, std::move(file.document), layer, file.path);
+  ApplyOverlay(result, provenance, types, std::move(file.document), layer,
+               file.path);
 
   if (!is_scenario) {
     return true;
@@ -139,7 +141,7 @@ bool ApplyChain(LayeredResult* result, internal::ProvenanceMap* provenance,
     result->errors = std::move(local_file.errors);
     return false;
   }
-  ApplyOverlay(result, provenance, std::move(local_file.document),
+  ApplyOverlay(result, provenance, types, std::move(local_file.document),
                ConfigLayer::kLocal, local_file.path);
   return true;
 }
@@ -164,9 +166,11 @@ void FillFields(LayeredResult* result, const internal::ProvenanceMap& provenance
   }
 }
 
-void Finish(LayeredResult* result, const internal::ProvenanceMap& provenance) {
+void Finish(LayeredResult* result, const internal::ProvenanceMap& provenance,
+            const internal::TypeTracker& types) {
   FillFields(result, provenance);
   internal::ValidateResolved(result->document, &result->errors);
+  internal::AppendConflictMessages(types, &result->errors);
 }
 
 }  // namespace
@@ -206,16 +210,17 @@ LayeredResult ResolveLayers(const std::filesystem::path& base,
   }
 
   internal::ProvenanceMap provenance;
+  internal::TypeTracker types;
   for (const Item& item : items) {
     internal::ParsedFile file = internal::ReadDocument(item.path);
     if (!file.ok()) {
       result.errors = std::move(file.errors);
       return result;
     }
-    ApplyOverlay(&result, &provenance, std::move(file.document), item.layer,
-                 file.path);
+    ApplyOverlay(&result, &provenance, &types, std::move(file.document),
+                 item.layer, file.path);
   }
-  Finish(&result, provenance);
+  Finish(&result, provenance, types);
   return result;
 }
 
@@ -227,11 +232,12 @@ LayeredResult ResolveScenario(const std::filesystem::path& scenario,
     return result;
   }
   internal::ProvenanceMap provenance;
+  internal::TypeTracker types;
   std::vector<std::string> stack;
-  if (!ApplyChain(&result, &provenance, scenario, &stack, true, local)) {
+  if (!ApplyChain(&result, &provenance, &types, scenario, &stack, true, local)) {
     return result;
   }
-  Finish(&result, provenance);
+  Finish(&result, provenance, types);
   return result;
 }
 

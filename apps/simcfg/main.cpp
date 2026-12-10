@@ -3,6 +3,7 @@
 #include "simconfig/layers.hpp"
 #include "simconfig/loader.hpp"
 #include "simconfig/summary.hpp"
+#include "simconfig/validate.hpp"
 
 #include <iostream>
 #include <string>
@@ -17,12 +18,17 @@ void PrintUsage(std::ostream& out) {
          "       simcfg inspect <scenario> [--local <local>]\n"
          "       simcfg diff <before> <after>\n"
          "       simcfg graph <config> [--local <local>]\n"
+         "       simcfg validate <config> [--local <local>]\n"
+         "       simcfg validate --base <base> --scenario <scenario> [--local <local>]\n"
          "\n"
          "summary loads a scenario, follows extends, and prints a human-readable\n"
          "report. inspect resolves base, then scenario, then local, and prints\n"
          "each effective value with the layer and file it came from.\n"
          "diff compares two resolved configs field by field.\n"
          "graph prints a Graphviz DOT dependency graph.\n"
+         "validate checks schema, ranges, references, weather and sensor\n"
+         "compatibility, and actor or sensor type changes across layers.\n"
+         "A valid config prints \"valid\". Diagnostics go to stderr.\n"
          "\n"
          "Exit codes: 0 success, 1 load or validation error, 2 usage error.\n";
 }
@@ -132,6 +138,75 @@ int RunDiff(int argc, char** argv) {
   return 0;
 }
 
+int RunValidate(int argc, char** argv) {
+  std::string base;
+  std::string scenario;
+  std::string local;
+  bool saw_base = false;
+  bool saw_scenario = false;
+  std::vector<std::string> positional;
+  for (int i = 0; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "-h" || arg == "--help") {
+      PrintUsage(std::cout);
+      return 0;
+    }
+    const bool takes_value =
+        arg == "--base" || arg == "--scenario" || arg == "--local";
+    if (takes_value) {
+      if (i + 1 >= argc) {
+        PrintUsage(std::cerr);
+        return 2;
+      }
+      const std::string value = argv[++i];
+      if (arg == "--base") {
+        base = value;
+        saw_base = true;
+      } else if (arg == "--scenario") {
+        scenario = value;
+        saw_scenario = true;
+      } else {
+        local = value;
+      }
+      continue;
+    }
+    if (!arg.empty() && arg[0] == '-') {
+      PrintUsage(std::cerr);
+      return 2;
+    }
+    positional.push_back(arg);
+  }
+
+  simconfig::ValidationResult result;
+  if (saw_base || saw_scenario) {
+    if (!saw_base || !saw_scenario || !positional.empty()) {
+      PrintUsage(std::cerr);
+      return 2;
+    }
+    result = simconfig::ValidateLayers(base, scenario, local);
+  } else if (positional.size() == 1) {
+    if (local.empty()) {
+      result = simconfig::ValidateFile(positional[0]);
+    } else {
+      const simconfig::LayeredResult layered =
+          simconfig::ResolveScenario(positional[0], local);
+      result.errors = layered.errors;
+    }
+  } else {
+    PrintUsage(std::cerr);
+    return 2;
+  }
+
+  if (!result.ok()) {
+    for (const std::string& error : result.errors) {
+      std::cerr << error << '\n';
+    }
+    return 1;
+  }
+  std::cout << "valid\n";
+  return 0;
+}
+
 int RunGraph(int argc, char** argv) {
   std::string local;
   std::vector<std::string> positional;
@@ -189,6 +264,9 @@ int main(int argc, char** argv) {
   }
   if (first == "graph") {
     return RunGraph(argc - 2, argv + 2);
+  }
+  if (first == "validate") {
+    return RunValidate(argc - 2, argv + 2);
   }
   if (first == "summary") {
     if (argc != 3) {

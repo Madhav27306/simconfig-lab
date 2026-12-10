@@ -23,10 +23,13 @@ add_executable(simconfig_tests
   layers_test.cpp
   loader_test.cpp
   summary_test.cpp
+  validate_test.cpp
 )
 target_link_libraries(simconfig_tests PRIVATE simconfig::simconfig GTest::gtest_main)
+add_dependencies(simconfig_tests simcfg)
 target_compile_definitions(simconfig_tests PRIVATE
   SIMCONFIG_SAMPLES_DIR="${CMAKE_SOURCE_DIR}/samples"
+  SIMCONFIG_SIMCFG="$<TARGET_FILE:simcfg>"
 )
 
 include(GoogleTest)
@@ -67,4 +70,12 @@ add_test(
 )
 set_tests_properties(simcfg_graph_sample PROPERTIES
   PASS_REGULAR_EXPRESSION "label=\"extends\""
+)
+
+add_test(
+  NAME simcfg_validate_sample
+  COMMAND simcfg validate ${CMAKE_SOURCE_DIR}/samples/urban_cut_in.textproto
+)
+set_tests_properties(simcfg_validate_sample PROPERTIES
+  PASS_REGULAR_EXPRESSION "^valid"
 )

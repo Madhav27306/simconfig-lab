@@ -27,7 +27,8 @@ std::string DisplayPath(const std::filesystem::path& path) {
 }
 
 LoadResult LoadImpl(const std::filesystem::path& path,
-                    std::vector<std::string>* stack, bool is_root) {
+                    std::vector<std::string>* stack,
+                    internal::TypeTracker* types, bool is_root) {
   LoadResult result;
   const std::string display = DisplayPath(path);
   std::error_code fs_error;
@@ -73,13 +74,15 @@ LoadResult LoadImpl(const std::filesystem::path& path,
       return result;
     }
     const std::filesystem::path base_path = path.parent_path() / extends_path;
-    LoadResult base = LoadImpl(base_path, stack, false);
+    LoadResult base = LoadImpl(base_path, stack, types, false);
     if (!base.ok()) {
       return base;
     }
+    internal::NoteTypeOverrides(types, file.document, display);
     result.document = internal::MergeDocuments(base.document, file.document);
     result.sources = std::move(base.sources);
   } else {
+    internal::NoteTypeOverrides(types, file.document, display);
     result.document = std::move(file.document);
   }
   result.document.clear_extends();
@@ -88,6 +91,9 @@ LoadResult LoadImpl(const std::filesystem::path& path,
 
   if (is_root) {
     internal::ValidateResolved(result.document, &result.errors);
+    if (types != nullptr) {
+      internal::AppendConflictMessages(*types, &result.errors);
+    }
   }
   return result;
 }
@@ -107,7 +113,8 @@ std::string LoadResult::message() const {
 
 LoadResult LoadFile(const std::filesystem::path& path) {
   std::vector<std::string> stack;
-  return LoadImpl(path, &stack, true);
+  internal::TypeTracker types;
+  return LoadImpl(path, &stack, &types, true);
 }
 
 }  // namespace simconfig
