@@ -18,6 +18,8 @@ set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 add_executable(simconfig_tests
+  diff_test.cpp
+  graph_test.cpp
   layers_test.cpp
   loader_test.cpp
   summary_test.cpp
@@ -47,4 +49,22 @@ add_test(
 )
 set_tests_properties(simcfg_inspect_sample PROPERTIES
   PASS_REGULAR_EXPRESSION "initial_speed_mps = 6 \\(local:"
+)
+
+add_test(
+  NAME simcfg_diff_sample
+  COMMAND simcfg diff
+          ${CMAKE_SOURCE_DIR}/samples/base.textproto
+          ${CMAKE_SOURCE_DIR}/samples/urban_cut_in.textproto
+)
+set_tests_properties(simcfg_diff_sample PROPERTIES
+  PASS_REGULAR_EXPRESSION "changed scenario.actors"
+)
+
+add_test(
+  NAME simcfg_graph_sample
+  COMMAND simcfg graph ${CMAKE_SOURCE_DIR}/samples/urban_cut_in.textproto
+)
+set_tests_properties(simcfg_graph_sample PROPERTIES
+  PASS_REGULAR_EXPRESSION "label=\"extends\""
 )
