@@ -1,11 +1,10 @@
 #include "simconfig/loader.hpp"
 
+#include "document_io.hpp"
 #include "merge.hpp"
-#include "parse.hpp"
 #include "validate.hpp"
 
 #include <algorithm>
-#include <fstream>
 #include <sstream>
 #include <utility>
 
@@ -27,39 +26,6 @@ std::string DisplayPath(const std::filesystem::path& path) {
   return path.lexically_normal().generic_string();
 }
 
-std::string IdentityKey(const std::filesystem::path& path) {
-  std::error_code error;
-  if (std::filesystem::exists(path, error)) {
-    const std::filesystem::path canonical =
-        std::filesystem::weakly_canonical(path, error);
-    if (!error) {
-      return canonical.generic_string();
-    }
-  }
-  return std::filesystem::absolute(path).lexically_normal().generic_string();
-}
-
-std::string ReadFile(const std::filesystem::path& path, std::string* error) {
-  std::ifstream input(path, std::ios::in | std::ios::binary);
-  if (!input) {
-    *error = "cannot read " + DisplayPath(path);
-    return {};
-  }
-  std::ostringstream buffer;
-  buffer << input.rdbuf();
-  if (!input && !input.eof()) {
-    *error = "cannot read " + DisplayPath(path);
-    return {};
-  }
-  return buffer.str();
-}
-
-void PrefixErrors(const std::string& filename, std::vector<std::string>* errors) {
-  for (std::string& error : *errors) {
-    error = filename + ": " + error;
-  }
-}
-
 LoadResult LoadImpl(const std::filesystem::path& path,
                     std::vector<std::string>* stack, bool is_root) {
   LoadResult result;
@@ -70,7 +36,7 @@ LoadResult LoadImpl(const std::filesystem::path& path,
     return result;
   }
 
-  const std::string key = IdentityKey(path);
+  const std::string key = internal::DocumentKey(path);
   if (std::find(stack->begin(), stack->end(), key) != stack->end()) {
     std::ostringstream chain;
     for (std::size_t i = 0; i < stack->size(); ++i) {
@@ -90,37 +56,14 @@ LoadResult LoadImpl(const std::filesystem::path& path,
   }
 
   StackGuard guard(*stack, key);
-
-  internal::ConfigFormat format = internal::ConfigFormat::kTextProto;
-  std::string format_error;
-  if (!internal::DetectFormat(path, &format, &format_error)) {
-    result.errors.push_back(display + ": " + format_error);
+  internal::ParsedFile file = internal::ReadDocument(path);
+  if (!file.ok()) {
+    result.errors = std::move(file.errors);
     return result;
   }
 
-  std::string read_error;
-  const std::string content = ReadFile(path, &read_error);
-  if (!read_error.empty()) {
-    result.errors.push_back(read_error);
-    return result;
-  }
-
-  v1::ScenarioDocument parsed;
-  std::vector<std::string> parse_errors =
-      internal::ParseDocument(content, format, &parsed);
-  if (!parse_errors.empty()) {
-    PrefixErrors(display, &parse_errors);
-    result.errors = std::move(parse_errors);
-    return result;
-  }
-
-  internal::CheckLocalIds(display, parsed, &result.errors);
-  if (!result.ok()) {
-    return result;
-  }
-
-  if (parsed.has_extends()) {
-    const std::filesystem::path extends_path(std::string(parsed.extends()));
+  if (file.document.has_extends()) {
+    const std::filesystem::path extends_path(std::string(file.document.extends()));
     if (extends_path.empty()) {
       result.errors.push_back(display + ": extends is empty");
       return result;
@@ -129,18 +72,18 @@ LoadResult LoadImpl(const std::filesystem::path& path,
       result.errors.push_back(display + ": extends must be a relative path");
       return result;
     }
-    const std::filesystem::path base_path =
-        path.parent_path() / extends_path;
+    const std::filesystem::path base_path = path.parent_path() / extends_path;
     LoadResult base = LoadImpl(base_path, stack, false);
     if (!base.ok()) {
       return base;
     }
-    result.document = internal::MergeDocuments(base.document, parsed);
+    result.document = internal::MergeDocuments(base.document, file.document);
     result.sources = std::move(base.sources);
   } else {
-    result.document = std::move(parsed);
+    result.document = std::move(file.document);
   }
   result.document.clear_extends();
+  result.document.clear_local();
   result.sources.push_back(path.lexically_normal());
 
   if (is_root) {

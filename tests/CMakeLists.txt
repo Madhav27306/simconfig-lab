@@ -18,6 +18,7 @@ set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 add_executable(simconfig_tests
+  layers_test.cpp
   loader_test.cpp
   summary_test.cpp
 )
@@ -35,4 +36,15 @@ add_test(
 )
 set_tests_properties(simcfg_summary_sample PROPERTIES
   PASS_REGULAR_EXPRESSION "Scenario urban_cut_in"
+)
+
+add_test(
+  NAME simcfg_inspect_sample
+  COMMAND simcfg inspect
+          --base ${CMAKE_SOURCE_DIR}/samples/base.textproto
+          --scenario ${CMAKE_SOURCE_DIR}/samples/urban_cut_in.textproto
+          --local ${CMAKE_SOURCE_DIR}/samples/local.textproto
+)
+set_tests_properties(simcfg_inspect_sample PROPERTIES
+  PASS_REGULAR_EXPRESSION "initial_speed_mps = 6 \\(local:"
 )

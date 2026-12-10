@@ -1,0 +1,11 @@
+# Local overrides for the urban cut-in scenario. Highest precedence.
+# simcfg inspect --base base.textproto --scenario urban_cut_in.textproto --local local.textproto
+scenario {
+  environment {
+    visibility_m: 80
+  }
+  actors {
+    id: "ego"
+    initial_speed_mps: 6
+  }
+}

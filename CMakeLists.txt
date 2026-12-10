@@ -17,9 +17,13 @@ set(SIMCONFIG_GENERATED_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated)
 file(MAKE_DIRECTORY ${SIMCONFIG_GENERATED_DIR})
 
 add_library(simconfig
+  src/document_io.cpp
+  src/format.cpp
+  src/layers.cpp
   src/loader.cpp
   src/merge.cpp
   src/parse.cpp
+  src/provenance.cpp
   src/summary.cpp
   src/validate.cpp
 )
@@ -49,12 +53,17 @@ target_link_libraries(simconfig PUBLIC protobuf::libprotobuf)
 target_compile_features(simconfig PUBLIC cxx_std_17)
 
 set(SIMCONFIG_WARN_SOURCES
+  src/document_io.cpp
+  src/format.cpp
+  src/layers.cpp
   src/loader.cpp
   src/merge.cpp
   src/parse.cpp
+  src/provenance.cpp
   src/summary.cpp
   src/validate.cpp
   apps/simcfg/main.cpp
+  tests/layers_test.cpp
   tests/loader_test.cpp
   tests/summary_test.cpp
 )

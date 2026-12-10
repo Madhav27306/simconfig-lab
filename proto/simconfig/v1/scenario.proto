@@ -9,6 +9,12 @@ package simconfig.v1;
 // present in the overlay replace the base value. Actors, routes, and sensor
 // sets are matched by id. Waypoints listed on an overlay route replace that
 // route's waypoints.
+//
+// Layered resolution applies three precedence levels, low to high:
+// base, then scenario, then local. `extends` selects the base layer when a
+// scenario file is resolved on its own. `local` selects an optional
+// highest-precedence overlay. `simcfg inspect` prints each effective value
+// with the layer and file that supplied it.
 
 message Vec3 {
   optional double x = 1;
@@ -124,4 +130,8 @@ message ScenarioDocument {
   // Cleared on the resolved document the loader returns.
   optional string extends = 2;
   Scenario scenario = 3;
+  // Relative path of a local override. `simcfg inspect` applies it after the
+  // scenario layer when --local is not passed. LoadFile does not follow it.
+  // Cleared on the resolved document.
+  optional string local = 4;
 }
